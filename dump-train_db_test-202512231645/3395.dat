@@ -1,0 +1,25 @@
+INSERT INTO public.hour_interval VALUES (1, '5-6', 5, 6, 0, '2025-12-16 07:44:21.209229');
+INSERT INTO public.hour_interval VALUES (2, '6-7', 6, 7, 1, '2025-12-16 07:44:21.209232');
+INSERT INTO public.hour_interval VALUES (3, '7-8', 7, 8, 2, '2025-12-16 07:44:21.209234');
+INSERT INTO public.hour_interval VALUES (4, '8-9', 8, 9, 3, '2025-12-16 07:44:21.209235');
+INSERT INTO public.hour_interval VALUES (5, '9-10', 9, 10, 4, '2025-12-16 07:44:21.209236');
+INSERT INTO public.hour_interval VALUES (6, '10-11', 10, 11, 5, '2025-12-16 07:44:21.209237');
+INSERT INTO public.hour_interval VALUES (7, '11-12', 11, 12, 6, '2025-12-16 07:44:21.209239');
+INSERT INTO public.hour_interval VALUES (8, '12-13', 12, 13, 7, '2025-12-16 07:44:21.20924');
+INSERT INTO public.hour_interval VALUES (9, '13-14', 13, 14, 8, '2025-12-16 07:44:21.209241');
+INSERT INTO public.hour_interval VALUES (10, '14-15', 14, 15, 9, '2025-12-16 07:44:21.209242');
+INSERT INTO public.hour_interval VALUES (11, '15-16', 15, 16, 10, '2025-12-16 07:44:21.209243');
+INSERT INTO public.hour_interval VALUES (12, '16-17', 16, 17, 11, '2025-12-16 07:44:21.209244');
+INSERT INTO public.hour_interval VALUES (13, '17-18', 17, 18, 12, '2025-12-16 07:44:21.209246');
+INSERT INTO public.hour_interval VALUES (14, '18-19', 18, 19, 13, '2025-12-16 07:44:21.209247');
+INSERT INTO public.hour_interval VALUES (15, '19-20', 19, 20, 14, '2025-12-16 07:44:21.209248');
+INSERT INTO public.hour_interval VALUES (16, '20-21', 20, 21, 15, '2025-12-16 07:44:21.209249');
+INSERT INTO public.hour_interval VALUES (17, '21-22', 21, 22, 16, '2025-12-16 07:44:21.20925');
+INSERT INTO public.hour_interval VALUES (18, '22-23', 22, 23, 17, '2025-12-16 07:44:21.209251');
+INSERT INTO public.hour_interval VALUES (19, '23-24', 23, 24, 18, '2025-12-16 07:44:21.209252');
+INSERT INTO public.hour_interval VALUES (20, '0-1', 0, 1, 19, '2025-12-16 07:44:21.209254');
+INSERT INTO public.hour_interval VALUES (21, '1-2', 1, 2, 20, '2025-12-16 07:44:21.209255');
+INSERT INTO public.hour_interval VALUES (22, '2-3', 2, 3, 21, '2025-12-16 07:44:21.209256');
+INSERT INTO public.hour_interval VALUES (23, '3-4', 3, 4, 22, '2025-12-16 07:44:21.209258');
+
+

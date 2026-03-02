@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Панель нарядчика - Система расписаний метрополитена</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-subway"></i> Система расписаний метрополитена
+            </a>
+            <div class="navbar-nav ms-auto">
+                <span class="navbar-text me-3">Добро пожаловать, {{ current_user.name }}</span>
+                <a class="nav-link" href="{{ url_for('logout') }}">
+                    <i class="fas fa-sign-out-alt"></i> Выйти
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-12">
+                <h2><i class="fas fa-calendar-alt"></i> Панель нарядчика</h2>
+                <p class="text-muted">Управление расписаниями машинистов метрополитена</p>
+            </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h3>Ваши расписания</h3>
+            <div>
+                <input type="file" id="excelUploadInput" style="display: none;" accept=".xlsx">
+                <button id="runMigrationBtn" class="btn btn-outline-success me-2">
+                    <i class="fas fa-file-upload"></i> Загрузить Excel и обновить БД
+                </button>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createScheduleModal">
+                    <i class="fas fa-plus"></i> Создать новое расписание
+                </button>
+            </div>
+        </div>
+
+        <!-- Форма создания расписания -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-plus"></i> Создать новое расписание</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="scheduleForm">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="scheduleName" class="form-label">Название расписания</label>
+                                        <input type="text" class="form-control" id="scheduleName" value="Расписание на неделю">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="mb-3">
+                                        <label for="dateRange" class="form-label">Период</label>
+                                        <input type="date" class="form-control" id="dateRange" value="2024-01-15">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Маршруты метрополитена</label>
+                                <div id="routesContainer">
+                                    <div class="route-item mb-2">
+                                        <div class="row">
+                                            <div class="col-md-3">
+                                                <input type="text" class="form-control" placeholder="Название маршрута" value="Красная линия">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <input type="time" class="form-control" value="06:00">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <input type="time" class="form-control" value="22:00">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRoute(this)">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm" onclick="addRoute()">
+                                    <i class="fas fa-plus"></i> Добавить маршрут
+                                </button>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">Основные машинисты</label>
+                                <div class="row">
+                                    {% for driver in drivers %}
+                                    <div class="col-md-4">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" value="{{ driver.id }}" id="driver{{ driver.id }}" checked>
+                                            <label class="form-check-label" for="driver{{ driver.id }}">
+                                                {{ driver.name }}
+                                            </label>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-cogs"></i> Сгенерировать расписание
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Результаты алгоритма -->
+        <div class="row mt-4" id="resultsSection" style="display: none;">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-chart-bar"></i> Результаты алгоритма</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="algorithmResults"></div>
+                        <button class="btn btn-success mt-3" onclick="assignSchedule()">
+                            <i class="fas fa-user-check"></i> Назначить расписание
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Существующие расписания -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-list"></i> Существующие расписания</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if schedules %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Название</th>
+                                        <th>Дата создания</th>
+                                        <th>Статус</th>
+                                        <th>Действия</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for schedule in schedules %}
+                                    <tr>
+                                        <td>{{ schedule.name }}</td>
+                                        <td>{{ schedule.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                                        <td>
+                                            <span class="badge bg-{{ 'success' if schedule.status == 'active' else 'secondary' }}">
+                                                {{ 'Активно' if schedule.status == 'active' else 'Черновик' }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group" role="group">
+                                                <a href="{{ url_for('view_schedule', schedule_id=schedule.id) }}" class="btn btn-sm btn-outline-primary">
+                                                    <i class="fas fa-eye"></i> Просмотр
+                                                </a>
+                                                <a href="{{ url_for('schedule_graph', schedule_id=schedule.id) }}" class="btn btn-sm btn-outline-info">
+                                                    <i class="fas fa-project-diagram"></i> График
+                                                </a>
+                                                {% if schedule.status == 'active' %}
+                                                <button class="btn btn-sm btn-outline-warning update-status-btn" data-schedule-id="{{ schedule.id }}" data-new-status="draft">
+                                                    <i class="fas fa-edit"></i> В черновик
+                                                </button>
+                                                {% elif schedule.status == 'draft' %}
+                                                <button class="btn btn-sm btn-outline-success update-status-btn" data-schedule-id="{{ schedule.id }}" data-new-status="active">
+                                                    <i class="fas fa-check"></i> Активировать
+                                                </button>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted">Расписания не найдены</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для логов миграции -->
+    <div class="modal fade" id="migrationLogModal" tabindex="-1" aria-labelledby="migrationLogModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="migrationLogModalLabel">Лог миграции данных</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <pre id="migrationLogContent" style="white-space: pre-wrap; word-wrap: break-word; background-color: #f8f9fa; padding: 15px; border-radius: 5px;"></pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // --- Логика миграции --- 
+        document.getElementById('runMigrationBtn').addEventListener('click', function() {
+            document.getElementById('excelUploadInput').click();
+        });
+
+        document.getElementById('excelUploadInput').addEventListener('change', async function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const logContent = document.getElementById('migrationLogContent');
+            const logModal = new bootstrap.Modal(document.getElementById('migrationLogModal'));
+            logContent.textContent = 'Загрузка файла на сервер...\n';
+            logModal.show();
+
+            const formData = new FormData();
+            formData.append('excel_file', file);
+
+            try {
+                const uploadResponse = await fetch('{{ url_for("upload_excel") }}', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const uploadResult = await uploadResponse.json();
+
+                if (!uploadResponse.ok) {
+                    throw new Error(uploadResult.error || 'Ошибка при загрузке файла.');
+                }
+
+                logContent.textContent += 'Файл успешно загружен. Запуск миграции...\n\n';
+                const filename = uploadResult.filename;
+
+                const eventSource = new EventSource(`{{ url_for("run_migration") }}?filename=${filename}`);
+
+                document.getElementById('migrationLogModal').addEventListener('hidden.bs.modal', function () {
+                    eventSource.close();
+                    console.log('EventSource closed because modal was hidden.');
+                });
+
+                eventSource.onopen = function() {
+                    logContent.textContent += 'Соединение с сервером установлено. Ожидание логов...\n\n';
+                };
+
+                eventSource.onmessage = function(e) {
+                    const message = e.data;
+                    if (message.startsWith('DONE:')) {
+                        logContent.textContent += `\n${message.substring(5).trim()}\n`;
+                        eventSource.close();
+                        setTimeout(() => { 
+                            alert('Миграция успешно завершена!');
+                            window.location.reload();
+                        }, 500);
+                    } else if (message.startsWith('ERROR:')) {
+                        logContent.textContent += `\n[ОШИБКА] ${message.substring(6).trim()}\n`;
+                        eventSource.close();
+                        alert('Произошла ошибка во время миграции. Подробности в логе.');
+                    } else {
+                        logContent.textContent += message + '\n';
+                    }
+                };
+
+                eventSource.onerror = function() {
+                    logContent.textContent += '\n[КРИТИЧЕСКАЯ ОШИБКА] Потеряно соединение с сервером. Миграция могла не завершиться.\n';
+                    eventSource.close();
+                    alert('Произошла ошибка соединения с сервером.');
+                };
+
+            } catch (error) {
+                logContent.textContent += `\n[КРИТИЧЕСКАЯ ОШИБКА] ${error.message}`;
+                alert(`Критическая ошибка: ${error.message}`);
+            }
+            // Reset file input to allow re-uploading the same file
+            event.target.value = '';
+        });
+
+        let currentScheduleData = null;
+        
+        function addRoute() {
+            const container = document.getElementById('routesContainer');
+            const routeItem = document.createElement('div');
+            routeItem.className = 'route-item mb-2';
+            routeItem.innerHTML = `
+                <div class="row">
+                    <div class="col-md-3">
+                        <input type="text" class="form-control" placeholder="Название маршрута">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="time" class="form-control" value="06:00">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="time" class="form-control" value="22:00">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeRoute(this)">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            container.appendChild(routeItem);
+        }
+        
+        function removeRoute(button) {
+            button.closest('.route-item').remove();
+        }
+        
+        document.getElementById('scheduleForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = {
+                name: document.getElementById('scheduleName').value,
+                date: document.getElementById('dateRange').value,
+                routes: [],
+                drivers: []
+            };
+            
+            // Сбор данных маршрутов
+            const routeItems = document.querySelectorAll('.route-item');
+            routeItems.forEach(item => {
+                const inputs = item.querySelectorAll('input');
+                if (inputs[0].value && inputs[1].value && inputs[2].value) {
+                    formData.routes.push({
+                        name: inputs[0].value,
+                        start_time: `${formData.date}T${inputs[1].value}:00`,
+                        end_time: `${formData.date}T${inputs[2].value}:00`
+                    });
+                }
+            });
+            
+            // Сбор данных машинистов
+            const checkedDrivers = document.querySelectorAll('input[type="checkbox"]:checked');
+            checkedDrivers.forEach(driver => {
+                formData.drivers.push({
+                    id: driver.value,
+                    name: driver.nextElementSibling.textContent.trim()
+                });
+            });
+            
+            try {
+                const response = await fetch('/create_schedule', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    currentScheduleData = result;
+                    displayResults(formData);
+                    document.getElementById('resultsSection').style.display = 'block';
+                } else {
+                    alert('Ошибка: ' + result.error);
+                }
+            } catch (error) {
+                alert('Ошибка при создании расписания: ' + error.message);
+            }
+        });
+        
+        function displayResults(data) {
+            const resultsDiv = document.getElementById('algorithmResults');
+            resultsDiv.innerHTML = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Основные машинисты</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Машинист</th>
+                                        <th>Маршрут</th>
+                                        <th>Время</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${data.routes.map((route, index) => `
+                                        <tr>
+                                            <td>Машинист ${index + 1}</td>
+                                            <td>${route.name}</td>
+                                            <td>${route.start_time.split('T')[1]} - ${route.end_time.split('T')[1]}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Подменные машинисты</h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Машинист</th>
+                                        <th>Период отдыха</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Подменный 1</td>
+                                        <td>12:00 - 15:00</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Подменный 2</td>
+                                        <td>18:00 - 21:00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function assignSchedule() {
+            if (currentScheduleData) {
+                alert('Расписание успешно назначено машинистам!');
+                location.reload();
+            }
+        }
+        
+        document.querySelectorAll('.update-status-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const scheduleId = this.dataset.scheduleId;
+                const newStatus = this.dataset.newStatus;
+                updateStatus(scheduleId, newStatus);
+            });
+        });
+
+        async function updateStatus(scheduleId, newStatus) {
+            try {
+                const response = await fetch('/update_schedule_status', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        schedule_id: scheduleId,
+                        status: newStatus
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('Статус расписания успешно обновлен!');
+                    location.reload();
+                } else {
+                    alert('Ошибка: ' + result.error);
+                }
+            } catch (error) {
+                alert('Ошибка при обновлении статуса: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>

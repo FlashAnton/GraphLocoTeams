@@ -1,0 +1,26 @@
+INSERT INTO public.station VALUES (1, 'депо Черкизово', 0, true, '2025-12-16 07:44:20.959384');
+INSERT INTO public.station VALUES (2, 'Бульвар Рокоссовского', 1, false, '2025-12-16 07:44:20.959388');
+INSERT INTO public.station VALUES (3, 'Черкизовская', 2, false, '2025-12-16 07:44:20.959389');
+INSERT INTO public.station VALUES (4, 'Преображенская площадь', 3, false, '2025-12-16 07:44:20.959391');
+INSERT INTO public.station VALUES (5, 'Сокольники', 4, false, '2025-12-16 07:44:20.959392');
+INSERT INTO public.station VALUES (6, 'Красносельская', 5, false, '2025-12-16 07:44:20.959393');
+INSERT INTO public.station VALUES (7, 'Комсомольская', 6, false, '2025-12-16 07:44:20.959394');
+INSERT INTO public.station VALUES (8, 'Красные ворота', 7, false, '2025-12-16 07:44:20.959396');
+INSERT INTO public.station VALUES (9, 'Чистые пруды', 8, false, '2025-12-16 07:44:20.959397');
+INSERT INTO public.station VALUES (10, 'Лубянка', 9, false, '2025-12-16 07:44:20.959398');
+INSERT INTO public.station VALUES (11, 'Охотный ряд', 10, false, '2025-12-16 07:44:20.959399');
+INSERT INTO public.station VALUES (12, 'Библиотека имени Ленина', 11, false, '2025-12-16 07:44:20.9594');
+INSERT INTO public.station VALUES (13, 'Кропоткинская', 12, false, '2025-12-16 07:44:20.959402');
+INSERT INTO public.station VALUES (14, 'Парк Культуры', 13, false, '2025-12-16 07:44:20.959403');
+INSERT INTO public.station VALUES (15, 'Фрунзенская', 14, false, '2025-12-16 07:44:20.959404');
+INSERT INTO public.station VALUES (16, 'Спортивная', 15, false, '2025-12-16 07:44:20.959405');
+INSERT INTO public.station VALUES (17, 'Воробьёвы горы', 16, false, '2025-12-16 07:44:20.959406');
+INSERT INTO public.station VALUES (18, 'Университет', 17, false, '2025-12-16 07:44:20.959407');
+INSERT INTO public.station VALUES (19, 'Проспект Вернадского', 18, false, '2025-12-16 07:44:20.959409');
+INSERT INTO public.station VALUES (20, 'Юго-Западная', 19, false, '2025-12-16 07:44:20.95941');
+INSERT INTO public.station VALUES (21, 'Тропарёво', 20, false, '2025-12-16 07:44:20.959411');
+INSERT INTO public.station VALUES (22, 'Румянцево', 21, false, '2025-12-16 07:44:20.959412');
+INSERT INTO public.station VALUES (23, 'Саларьево', 22, false, '2025-12-16 07:44:20.959413');
+INSERT INTO public.station VALUES (24, 'депо Саларьево', 23, true, '2025-12-16 07:44:20.959414');
+
+

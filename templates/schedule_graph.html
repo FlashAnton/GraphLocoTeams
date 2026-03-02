@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>График движения - {{ schedule.name }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f5f7fb;
+        }
+        .chart-card {
+            min-height: 420px;
+        }
+        .card-header h5 {
+            margin-bottom: 0;
+        }
+        .legend-dot {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+        .timeline-wrapper {
+            min-height: 300px;
+        }
+        .excel-graph-wrapper {
+            width: 100%;
+            height: 900px;
+            min-height: 600px;
+            background: repeating-linear-gradient(
+                90deg,
+                rgba(11, 142, 42, 0.04),
+                rgba(11, 142, 42, 0.04) 40px,
+                rgba(11, 142, 42, 0.01) 40px,
+                rgba(11, 142, 42, 0.01) 80px
+            );
+            border: 1px solid #d2e3cb;
+            position: relative;
+        }
+        #excelGraphCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        @media (max-width: 992px) {
+            .excel-graph-wrapper {
+                height: 600px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('scheduler_dashboard') }}">
+                <i class="fas fa-subway"></i> Система расписаний метрополитена
+            </a>
+            <div class="navbar-nav ms-auto">
+                <span class="navbar-text me-3">Добро пожаловать, {{ current_user.name }}</span>
+                <a class="nav-link" href="{{ url_for('logout') }}">
+                    <i class="fas fa-sign-out-alt"></i> Выйти
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="d-flex justify-content-between flex-wrap align-items-center gap-2">
+            <div>
+                <h2 class="mb-1"><i class="fas fa-project-diagram"></i> График движения</h2>
+                <p class="text-muted mb-0">{{ schedule.name }}</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('view_schedule', schedule_id=schedule.id) }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-table"></i> Табличный вид
+                </a>
+                <a href="{{ url_for('scheduler_dashboard') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-arrow-left"></i> Назад
+                </a>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h5 class="text-primary">{{ graph_data.routes|length }}</h5>
+                        <p class="mb-0 text-muted">Маршрутов в графике</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h5 class="text-success">{{ graph_data.assignments|length }}</h5>
+                        <p class="mb-0 text-muted">Назначенных смен</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h5 class="text-info">{{ unique_driver_count }}</h5>
+                        <p class="mb-0 text-muted">Машинистов в графике</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h5 class="text-warning">{{ schedule.created_at.strftime('%d.%m.%Y %H:%M') }}</h5>
+                        <p class="mb-0 text-muted">Дата формирования</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <h5 class="mb-1"><i class="fas fa-train-track"></i> График движения поездов</h5>
+                            <small class="text-muted">Интерактивный график на основе данных из БД</small>
+                        </div>
+                        <div id="interactiveGraphStatus" class="text-muted small">
+                            Подготовка данных...
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="interactiveGraph" style="width: 100%; height: 800px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card chart-card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5><i class="fas fa-wave-square"></i> Линейный график оборота</h5>
+                        <div class="small text-muted">Основан на данных, введённых нарядчиком</div>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="routeChart" height="120"></canvas>
+                        <div id="routeEmpty" class="text-center text-muted" style="display: none;">
+                            <p class="mt-3 mb-0">Для выбранного расписания нет данных маршрутов.<br>Добавьте маршруты на панели нарядчика и повторите попытку.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5><i class="fas fa-users-line"></i> Временная шкала смен</h5>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                            <span class="legend-dot" style="background-color:#2a9d8f;"></span><small class="me-3">Основные смены</small>
+                            <span class="legend-dot" style="background-color:#f4a261;"></span><small>Подменные смены</small>
+                            {% if assignments_source == 'calculated' %}
+                            <span class="badge bg-secondary"><i class="fas fa-info-circle me-1"></i>Расчёт по данным алгоритма</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div id="assignmentsTimeline" class="timeline-wrapper"></div>
+                        <div id="assignmentsEmpty" class="text-center text-muted" style="display: none;">
+                            <p class="mt-3 mb-0">Назначения для построения временной шкалы отсутствуют.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4 mb-5">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-list"></i> Детализация смен</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if graph_data.assignments %}
+                        <div class="table-responsive">
+                            <table class="table table-striped align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Машинист</th>
+                                        <th>Маршрут</th>
+                                        <th>Начало</th>
+                                        <th>Окончание</th>
+                                        <th>Тип смены</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for assignment in graph_data.assignments|sort(attribute='start') %}
+                                    <tr>
+                                        <td>{{ assignment.driver_name }}</td>
+                                        <td><span class="badge bg-primary">{{ assignment.route }}</span></td>
+                                        <td>{{ (assignment.start | replace('T', ' '))[:16] }}</td>
+                                        <td>{{ (assignment.end | replace('T', ' '))[:16] }}</td>
+                                        <td>
+                                            <span class="badge bg-{{ 'success' if assignment.type == 'main' else 'warning' }}">
+                                                {{ 'Основная' if assignment.type == 'main' else 'Подменная' }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted mb-0">Смены пока не назначены.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <script>
+        const graphData = {{ graph_data | tojson }};
+        const colors = ['#d32f2f', '#c2185b', '#7b1fa2', '#512da8', '#303f9f', '#1976d2', '#0288d1', '#0097a7', '#00796b', '#388e3c', '#689f38', '#afb42b', '#fbc02d', '#ffa000', '#f57c00'];
+
+        function formatLabel(label, fallback) {
+            if (label && label.trim()) {
+                return label;
+            }
+            return fallback;
+        }
+
+        function buildRouteChart() {
+            const container = document.getElementById('routeChart');
+            const emptyState = document.getElementById('routeEmpty');
+
+            if (!graphData.routes || !graphData.routes.length) {
+                container.style.display = 'none';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            const routeDatasets = graphData.routes
+                .map((route, index) => {
+                    const startIso = route.start_time || route.start;
+                    const endIso = route.end_time || route.end;
+                    if (!startIso || !endIso) {
+                        return null;
+                    }
+                    const start = Date.parse(startIso);
+                    const end = Date.parse(endIso);
+                    if (!Number.isFinite(start) || !Number.isFinite(end)) {
+                        return null;
+                    }
+                    return {
+                        label: formatLabel(route.name, `Маршрут ${index + 1}`),
+                        data: [
+                            { x: start, y: index },
+                            { x: end, y: index }
+                        ],
+                        borderColor: colors[index % colors.length],
+                        backgroundColor: colors[index % colors.length],
+                        borderWidth: 6,
+                        pointRadius: 0,
+                        tension: 0,
+                        showLine: true
+                    };
+                })
+                .filter(Boolean);
+
+            if (!routeDatasets.length) {
+                container.style.display = 'none';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            const routeLabels = graphData.routes.map((route, index) => formatLabel(route.name, `Маршрут ${index + 1}`));
+
+            new Chart(container.getContext('2d'), {
+                type: 'line',
+                data: {
+                    datasets: routeDatasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: routeDatasets.length <= 12,
+                            position: 'bottom'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    const route = graphData.routes[context.datasetIndex];
+                                    const label = context.dataset.label || '';
+                                    const dt = luxon.DateTime.fromMillis(context.parsed.x);
+                                    const time = dt.isValid ? dt.toFormat('HH:mm') : context.parsed.x;
+                                    return `${label} (${route.name}): ${time}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            ticks: {
+                                source: 'auto',
+                                maxRotation: 0,
+                                autoSkip: true,
+                                callback: (value) => {
+                                    const dt = luxon.DateTime.fromMillis(value);
+                                    return dt.isValid ? dt.toFormat('HH:mm') : value;
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: 'Время'
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                callback: (value) => routeLabels[value] || '',
+                                stepSize: 1,
+                                autoSkip: false
+                            },
+                            suggestedMin: -0.5,
+                            suggestedMax: routeLabels.length - 0.5,
+                            title: {
+                                display: true,
+                                text: 'Маршруты / станции'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function buildAssignmentsTimeline() {
+            const timeline = document.getElementById('assignmentsTimeline');
+            const emptyState = document.getElementById('assignmentsEmpty');
+
+            if (!graphData.assignments || !graphData.assignments.length) {
+                timeline.style.display = 'none';
+                emptyState.style.display = 'block';
+                return;
+            }
+
+            const traces = graphData.assignments.map((assignment, index) => ({
+                x: [assignment.start, assignment.end],
+                y: [assignment.driver_name, assignment.driver_name],
+                mode: 'lines',
+                line: {
+                    width: 14,
+                    color: assignment.type === 'main' ? '#2a9d8f' : '#f4a261'
+                },
+                hovertemplate: `<b>${assignment.driver_name}</b><br>${assignment.route}<br>${luxon.DateTime.fromISO(assignment.start).toFormat('dd.MM HH:mm')} — ${luxon.DateTime.fromISO(assignment.end).toFormat('dd.MM HH:mm')}<extra></extra>`,
+                name: `${assignment.driver_name} — ${assignment.route}`,
+                showlegend: false
+            }));
+
+            const layout = {
+                margin: { t: 10, r: 40, b: 40, l: 150 },
+                yaxis: {
+                    automargin: true,
+                    title: 'Машинисты',
+                    autorange: 'reversed'
+                },
+                xaxis: {
+                    type: 'date',
+                    title: 'Время'
+                }
+            };
+
+            Plotly.newPlot(timeline, traces, layout, { responsive: true, displaylogo: false });
+        }
+        
+        async function initInteractiveGraph() {
+            const graphDiv = document.getElementById('interactiveGraph');
+            const statusEl = document.getElementById('interactiveGraphStatus');
+
+            if (!graphDiv || !statusEl) return;
+
+            statusEl.textContent = 'Загрузка данных...';
+            try {
+                const response = await fetch('/api/excel_graph_data');
+                const data = await response.json();
+
+                if (data.error) throw new Error(data.error);
+
+                statusEl.innerHTML = `<span class="text-success">Источник: ${data.source_file}</span>`;
+                drawInteractiveGraph(graphDiv, data);
+
+            } catch (error) {
+                statusEl.innerHTML = `<span class="text-danger">Ошибка: ${error.message}</span>`;
+            }
+        }
+
+        function drawInteractiveGraph(container, data) {
+            const { stations, directions, timeline } = data;
+            const traces = [];
+            const annotations = [];
+
+            const baseDate = luxon.DateTime.now().startOf('day').set({ hour: timeline.base_hour });
+
+            directions.forEach(dir => {
+                dir.runs.forEach(run => {
+                    const departureTime = baseDate.plus({ minutes: run.departure_minutes });
+                    const arrivalTime = baseDate.plus({ minutes: run.arrival_minutes });
+                    
+                    const trace = {
+                        x: [departureTime.toJSDate(), arrivalTime.toJSDate()],
+                        y: [dir.start_station, dir.end_station],
+                        mode: 'lines',
+                        line: {
+                            color: 'black',
+                            width: 1
+                        },
+                        hoverinfo: 'text',
+                        text: `Поезд: ${run.train_id}<br>Маршрут: ${dir.name}<br>Отправление: ${departureTime.toFormat('HH:mm')}<br>Прибытие: ${arrivalTime.toFormat('HH:mm')}`,
+                        showlegend: false,
+                        legendgroup: dir.name,
+                    };
+                    traces.push(trace);
+
+                    // Add annotation for the train number
+                    annotations.push({
+                        x: departureTime.toMillis() + (arrivalTime.toMillis() - departureTime.toMillis()) / 2,
+                        y: dir.start_station,
+                        text: run.train_id.split('-').pop(),
+                        showarrow: false,
+                        font: {
+                            size: 8,
+                            color: 'black'
+                        }
+                    });
+                });
+            });
+
+            // Добавляем легенду для направлений
+            const legendTraces = {};
+            directions.forEach(dir => {
+                if (!legendTraces[dir.name]) {
+                    legendTraces[dir.name] = {
+                        x: [null],
+                        y: [null],
+                        mode: 'lines',
+                        line: { color: 'black', width: 1 },
+                        name: dir.name,
+                        legendgroup: dir.name,
+                        showlegend: true
+                    };
+                }
+            });
+            traces.push(...Object.values(legendTraces));
+
+            const layout = {
+                title: 'График движения поездов',
+                xaxis: {
+                    title: 'Время',
+                    type: 'date',
+                    tickformat: '%H:%M',
+                    gridcolor: '#e9e9e9'
+                },
+                yaxis: {
+                    title: 'Станции',
+                    categoryorder: 'array',
+                    categoryarray: [...stations].reverse(), // Отображаем станции в обратном порядке
+                    gridcolor: '#e9e9e9'
+                },
+                margin: { l: 150, r: 50, b: 100, t: 80 },
+                showlegend: true,
+                annotations: annotations
+            };
+
+            Plotly.newPlot(container, traces, layout, {responsive: true, displaylogo: false});
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            buildRouteChart();
+            buildAssignmentsTimeline();
+            initInteractiveGraph();
+        });
+    </script>
+</body>
+</html>

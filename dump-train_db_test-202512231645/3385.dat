@@ -1,0 +1,5 @@
+INSERT INTO public."user" VALUES (1, 'scheduler', 'pbkdf2:sha256:600000$kK9MIENlSHtuXifH$7b7c5f9d3dcf9d99173154d1c097c7d118ae11702ce69b48c06fa527545aa83a', 'scheduler', 'Нарядчик');
+INSERT INTO public."user" VALUES (2, 'driver1', 'pbkdf2:sha256:600000$FWDzwwkDsZOyVJA7$434064253f662de521d1b0c51c5a7e44734dd5b4f59b06efcc5dad7df626ba25', 'driver', 'Иванов И.И.');
+INSERT INTO public."user" VALUES (3, 'driver2', 'pbkdf2:sha256:600000$qYDDz3iE3Ww7axLP$568416457f56c0434b5a0d9b4a925ced16f8f22aa81146862771343ee2dec327', 'driver', 'Петров П.П.');
+
+

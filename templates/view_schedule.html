@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Просмотр расписания - Система расписаний метрополитена</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('scheduler_dashboard') }}">
+                <i class="fas fa-subway"></i> Система расписаний метрополитена
+            </a>
+            <div class="navbar-nav ms-auto">
+                <span class="navbar-text me-3">Добро пожаловать, {{ current_user.name }}</span>
+                <a class="nav-link" href="{{ url_for('logout') }}">
+                    <i class="fas fa-sign-out-alt"></i> Выйти
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2><i class="fas fa-eye"></i> Просмотр расписания</h2>
+                        <p class="text-muted">{{ schedule.name }}</p>
+                    </div>
+                    <div>
+                        <a href="{{ url_for('scheduler_dashboard') }}" class="btn btn-outline-primary">
+                            <i class="fas fa-arrow-left"></i> Назад к списку
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Информация о расписании -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-info-circle"></i> Информация о расписании</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <strong>Название:</strong><br>
+                                {{ schedule.name }}
+                            </div>
+                            <div class="col-md-3">
+                                <strong>Дата создания:</strong><br>
+                                {{ schedule.created_at.strftime('%d.%m.%Y %H:%M') }}
+                            </div>
+                            <div class="col-md-3">
+                                <strong>Статус:</strong><br>
+                                <span class="badge bg-{{ 'success' if schedule.status == 'active' else 'secondary' }}">
+                                    {{ 'Активно' if schedule.status == 'active' else 'Черновик' }}
+                                </span>
+                            </div>
+                            <div class="col-md-3">
+                                <strong>Маршрутов:</strong><br>
+                                {{ routes|length }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Маршруты -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-route"></i> Маршруты метрополитена</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if routes %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Название маршрута</th>
+                                        <th>Время начала</th>
+                                        <th>Время окончания</th>
+                                        <th>Продолжительность</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for route in routes %}
+                                    <tr>
+                                        <td><span class="badge bg-primary">{{ route.name }}</span></td>
+                                        <td>{{ route.start_time.split('T')[1][:5] }}</td>
+                                        <td>{{ route.end_time.split('T')[1][:5] }}</td>
+                                        <td>
+                                            {% set start_hour = route.start_time.split('T')[1].split(':')[0]|int %}
+                                            {% set start_min = route.start_time.split('T')[1].split(':')[1]|int %}
+                                            {% set end_hour = route.end_time.split('T')[1].split(':')[0]|int %}
+                                            {% set end_min = route.end_time.split('T')[1].split(':')[1]|int %}
+                                            {% set duration = (end_hour * 60 + end_min - start_hour * 60 - start_min) / 60 %}
+                                            {{ "%.1f"|format(duration) }} ч
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted">Маршруты не найдены</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Основные машинисты -->
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-user-tie"></i> Основные машинисты</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if main_assignments %}
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Машинист</th>
+                                        <th>Маршрут</th>
+                                        <th>Время</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for assignment in main_assignments %}
+                                    <tr>
+                                        <td>Машинист {{ assignment.driver + 1 }}</td>
+                                        <td><span class="badge bg-success">{{ assignment.interval.route }}</span></td>
+                                        <td>
+                                            {{ assignment.interval.start.split('T')[1][:5] }} - {{ assignment.interval.end.split('T')[1][:5] }}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted">Назначения основных машинистов не найдены</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Подменные машинисты -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-user-clock"></i> Подменные машинисты</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if substitute_assignments %}
+                        <div class="table-responsive">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Машинист</th>
+                                        <th>Период отдыха</th>
+                                        <th>Маршрут</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for assignment in substitute_assignments %}
+                                    <tr>
+                                        <td>{{ assignment.driver }}</td>
+                                        <td>
+                                            {{ assignment.interval.start.split('T')[1][:5] }} - {{ assignment.interval.end.split('T')[1][:5] }}
+                                        </td>
+                                        <td><span class="badge bg-warning">{{ assignment.interval.route }}</span></td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted">Назначения подменных машинистов не найдены</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Назначенные смены -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-calendar-check"></i> Назначенные смены</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if assignments %}
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Машинист</th>
+                                        <th>Дата</th>
+                                        <th>Время начала</th>
+                                        <th>Время окончания</th>
+                                        <th>Маршрут</th>
+                                        <th>Тип смены</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for assignment in assignments %}
+                                    <tr>
+                                        <td>
+                                            {% set driver = User.query.get(assignment.driver_id) %}
+                                            {{ driver.name if driver else 'Неизвестный' }}
+                                        </td>
+                                        <td>{{ assignment.shift_start.strftime('%d.%m.%Y') }}</td>
+                                        <td>{{ assignment.shift_start.strftime('%H:%M') }}</td>
+                                        <td>{{ assignment.shift_end.strftime('%H:%M') }}</td>
+                                        <td><span class="badge bg-primary">{{ assignment.route }}</span></td>
+                                        <td>
+                                            <span class="badge bg-{{ 'success' if assignment.shift_type == 'main' else 'warning' }}">
+                                                {{ 'Основная' if assignment.shift_type == 'main' else 'Подменная' }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-muted">Смены не назначены</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Статистика -->
+        <div class="row mt-4">
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title text-primary">{{ main_assignments|length }}</h5>
+                        <p class="card-text">Основных назначений</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title text-warning">{{ substitute_assignments|length }}</h5>
+                        <p class="card-text">Подменных назначений</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title text-info">{{ assignments|length }}</h5>
+                        <p class="card-text">Всего назначений</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h5 class="card-title text-success">{{ routes|length }}</h5>
+                        <p class="card-text">Маршрутов</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Действия -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h5><i class="fas fa-tools"></i> Действия</h5>
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-primary" onclick="printSchedule()">
+                                <i class="fas fa-print"></i> Печать
+                            </button>
+                            <button type="button" class="btn btn-outline-success" onclick="exportSchedule()">
+                                <i class="fas fa-download"></i> Экспорт
+                            </button>
+                            <button type="button" class="btn btn-outline-info" onclick="shareSchedule()">
+                                <i class="fas fa-share"></i> Поделиться
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function printSchedule() {
+            window.print();
+        }
+        
+        function exportSchedule() {
+            // Простой экспорт в CSV
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "Машинист,Дата,Время начала,Время окончания,Маршрут,Тип смены\n";
+            
+            {% for assignment in assignments %}
+            {% set driver = User.query.get(assignment.driver_id) %}
+            csvContent += "{{ driver.name if driver else 'Неизвестный' }},{{ assignment.shift_start.strftime('%d.%m.%Y') }},{{ assignment.shift_start.strftime('%H:%M') }},{{ assignment.shift_end.strftime('%H:%M') }},{{ assignment.route }},{{ 'Основная' if assignment.shift_type == 'main' else 'Подменная' }}\n";
+            {% endfor %}
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "schedule_{{ schedule.id }}.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        function shareSchedule() {
+            if (navigator.share) {
+                navigator.share({
+                    title: '{{ schedule.name }}',
+                    text: 'Расписание машинистов метрополитена',
+                    url: window.location.href
+                });
+            } else {
+                // Fallback для браузеров без поддержки Web Share API
+                navigator.clipboard.writeText(window.location.href).then(function() {
+                    alert('Ссылка скопирована в буфер обмена');
+                });
+            }
+        }
+    </script>
+</body>
+</html>
